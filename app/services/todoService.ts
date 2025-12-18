@@ -14,6 +14,7 @@ export type Todo = {
   text: string;
   done: number;       
   created_at?: string;
+  finished_at?: string;
 };
 
 /** Create table */
@@ -25,7 +26,8 @@ export async function initDB(): Promise<void> {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       text TEXT NOT NULL,
       done INTEGER NOT NULL DEFAULT 0,
-      created_at DATETIME DEFAULT (datetime('now'))
+      created_at DATETIME DEFAULT (datetime('now')),
+      finished_at DATETIME
     );
   `);
 }
@@ -34,6 +36,24 @@ export async function initDB(): Promise<void> {
 export async function getTodos(): Promise<Todo[]> {
   const db = await getDB();
   const rows = await db.getAllAsync<Todo>("SELECT * FROM todos ORDER BY id DESC;");
+  return rows;
+}
+
+/** Get todos by status */
+export async function getTodosByStatus(status: 'all' | 'done' | 'undone'): Promise<Todo[]> {
+  const db = await getDB();
+  
+  let query = "SELECT * FROM todos";
+  
+  if (status === 'done') {
+    query += " WHERE done = 1";
+  } else if (status === 'undone') {
+    query += " WHERE done = 0";
+  }
+  
+  query += " ORDER BY id DESC;";
+  
+  const rows = await db.getAllAsync<Todo>(query);
   return rows;
 }
 
@@ -67,6 +87,13 @@ export async function updateTodo(
   if (fields.done !== undefined) {
     sets.push("done = ?");
     params.push(fields.done);
+    
+    // Set finished_at timestamp when marking as done
+    if (fields.done === 1) {
+      sets.push("finished_at = datetime('now')");
+    } else {
+      sets.push("finished_at = NULL");
+    }
   }
 
   if (sets.length === 0) return;
@@ -88,6 +115,7 @@ export async function deleteTodo(id: number): Promise<void> {
 export default {
   initDB,
   getTodos,
+  getTodosByStatus,
   addTodo,
   updateTodo,
   deleteTodo,
